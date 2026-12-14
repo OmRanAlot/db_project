@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Devices{% endblock %}
+{% block crumbs %}<div class="crumbs">Device &amp; Event Management</div>{% endblock %}
+{% block heading %}Devices{% endblock %}
+{% block actions %}<a class="btn primary" href="{{ url_for('device_new') }}">+ Add device</a>{% endblock %}
+{% block content %}
+<section class="card">
+  <form class="inline" method="get">
+    <div class="field"><label>Search</label>
+      <input name="q" value="{{ f.q }}" placeholder="Name or ID"></div>
+    <div class="field"><label>Hub</label>
+      <select name="hid"><option value="">All hubs</option>
+        {% for h in hubs %}<option value="{{ h.HID }}" {{ 'selected' if f.hid == h.HID|string }}>{{ h.HID }} · {{ h.LOCATION }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>Category</label>
+      <select name="category"><option value="">All</option>
+        {% for c in categories %}<option {{ 'selected' if f.category == c }}>{{ c }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>Status</label>
+      <select name="status"><option value="">Any</option>
+        {% for s in ['Online', 'Offline'] %}<option {{ 'selected' if f.status == s }}>{{ s }}</option>{% endfor %}
+      </select></div>
+    <button class="btn primary">Filter</button>
+    <a class="btn" href="{{ url_for('devices') }}">Clear</a>
+  </form>
+</section>
+
+<section class="card">
+  <h2>{{ rows|length }} device{{ 's' if rows|length != 1 }}</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Category</th><th>Status</th><th>Hub</th><th></th></tr></thead>
+    <tbody>
+    {% for d in rows %}
+      <tr>
+        <td class="mono">{{ d.DID }}</td>
+        <td><a href="{{ url_for('device_detail', did=d.DID) }}">{{ d.DEVNAME }}</a></td>
+        <td>{% if d.DTYPE %}<span class="tag accent">{{ SUBTYPE_LABEL[d.DTYPE] }}</span>{% else %}<span class="muted">Generic</span>{% endif %}</td>
+        <td>{{ d.CATEGORY }}</td>
+        <td><span class="pill {{ d.STATUS }}">{{ d.STATUS }}</span></td>
+        <td>{{ d.HID }} · <span class="muted">{{ d.LOCATION }}</span></td>
+        <td class="actions">
+          <a class="btn small" href="{{ url_for('device_edit', did=d.DID) }}">Edit</a>
+          <form method="post" action="{{ url_for('device_delete', did=d.DID) }}"
+                data-confirm="Delete device {{ d.DID }}? Its readings and events will be removed too.">
+            <button class="btn small danger">Delete</button></form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">No devices match these filters.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

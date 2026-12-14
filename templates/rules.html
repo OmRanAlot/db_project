@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Rules{% endblock %}
+{% block crumbs %}<div class="crumbs">Rule &amp; Automation Management</div>{% endblock %}
+{% block heading %}Automation rules{% endblock %}
+{% block actions %}<a class="btn primary" href="{{ url_for('rule_new') }}">+ Add rule</a>{% endblock %}
+{% block content %}
+<section class="card">
+  <form class="inline" method="get">
+    <div class="field"><label>Customer</label>
+      <select name="cid"><option value="">All customers</option>
+        {% for c in customers %}<option value="{{ c.CID }}" {{ 'selected' if f.cid == c.CID|string }}>{{ c.CID }} · {{ c.NAME }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>Hub</label>
+      <select name="hid"><option value="">All hubs</option>
+        {% for h in hubs %}<option value="{{ h.HID }}" {{ 'selected' if f.hid == h.HID|string }}>{{ h.HID }} · {{ h.LOCATION }}</option>{% endfor %}
+      </select></div>
+    <button class="btn primary">Filter</button>
+    <a class="btn" href="{{ url_for('rules') }}">Clear</a>
+  </form>
+</section>
+<section class="card">
+  <h2>{{ rows|length }} rule{{ 's' if rows|length != 1 }}</h2>
+  <table>
+    <thead><tr><th>RID</th><th>Name</th><th>Hub</th><th>Customer</th><th class="num">Triggers</th><th class="num">Actions</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="mono">{{ r.RID }}</td>
+        <td><a href="{{ url_for('rule_detail', rid=r.RID) }}">{{ r.RNAME }}</a></td>
+        <td>{{ r.HID }} · <span class="muted">{{ r.LOCATION }}</span></td>
+        <td><a href="{{ url_for('customer_detail', cid=r.CID) }}">{{ r.NAME }}</a></td>
+        <td class="num">{{ r.NUM_TRIGGERS }}</td>
+        <td class="num">{{ r.NUM_ACTIONS }}</td>
+        <td class="actions">
+          <a class="btn small" href="{{ url_for('rule_detail', rid=r.RID) }}">Manage</a>
+          <form method="post" action="{{ url_for('rule_delete', rid=r.RID) }}"
+                data-confirm="Delete rule {{ r.RID }}? Actions/triggers used only by this rule are deleted too.">
+            <button class="btn small danger">Delete</button></form>
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="empty">No rules match.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

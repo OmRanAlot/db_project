@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block crumbs %}<div class="crumbs">Reporting</div>{% endblock %}
+{% block heading %}Reports{% endblock %}
+{% block actions %}
+  <a class="btn small" href="#r1">1 · Events/category/month</a>
+  <a class="btn small" href="#r2">2 · Avg readings</a>
+  <a class="btn small" href="#r3">3 · Top 10 devices</a>
+  <a class="btn small" href="#r4">4 · Highest cost</a>
+  <a class="btn small" href="#r5">5 · Rules/customer</a>
+{% endblock %}
+{% block content %}
+<section class="card" id="r1">
+  <h2>1. Total events per device category per month</h2>
+  {% if months %}
+  <table>
+    <thead><tr><th>Month</th>{% for c in cats %}<th class="num">{{ c }}</th>{% endfor %}<th class="num">Total</th></tr></thead>
+    <tbody>
+    {% for m in months %}
+      <tr><td class="mono">{{ m }}</td>
+        {% for c in cats %}<td class="num">{{ pivot[m][c] }}</td>{% endfor %}
+        <td class="num"><strong>{{ pivot[m].values()|sum }}</strong></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">Rows come from the UNION ALL query (one block per month that has events); shown here pivoted by category.</p>
+  {% else %}<p class="empty">No events yet.</p>{% endif %}
+</section>
+
+<div class="grid two">
+  <section class="card" id="r2">
+    <h2>2. Average number of readings per device</h2>
+    <div class="stat" style="margin-bottom:12px"><div class="n">{{ '%.2f'|format(r2.AVG_READINGS or 0) }}</div>
+      <div class="l">readings per device, across all {{ r2_detail|length }} devices (devices with 0 readings included)</div></div>
+    <details><summary class="muted" style="cursor:pointer">Per-device counts</summary>
+      <table>
+        <thead><tr><th>Device</th><th class="num">Readings</th></tr></thead>
+        <tbody>{% for d in r2_detail %}<tr><td>{{ d.DID }} · {{ d.DEVNAME }}</td><td class="num">{{ d.NUM_READINGS }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+  </section>
+
+  <section class="card" id="r4">
+    <h2>4. Customer(s) with the highest monthly cost</h2>
+    {% for c in r4 %}
+      <div class="stat" style="margin-bottom:12px"><div class="n">{{ c.MONTHLY_COST|money }}</div>
+        <div class="l"><a href="{{ url_for('customer_detail', cid=c.CID) }}">{{ c.CID }} · {{ c.NAME }}</a></div></div>
+    {% endfor %}
+    <table>
+      <thead><tr><th>All customers</th><th class="num">Monthly cost</th></tr></thead>
+      <tbody>{% for c in r4_all %}<tr><td>{{ c.CID }} · {{ c.NAME }}</td><td class="num">{{ c.MONTHLY_COST|money }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+
+<div class="grid two">
+  <section class="card" id="r3">
+    <h2>3. Top 10 devices generating the most events</h2>
+    {% set mx = (r3|map(attribute='NUM_EVENTS')|max) if r3 else 1 %}
+    <table>
+      <thead><tr><th>#</th><th>Device</th><th></th><th class="num">Events</th></tr></thead>
+      <tbody>{% for d in r3 %}
+        <tr><td class="muted">{{ loop.index }}</td>
+          <td><a href="{{ url_for('device_detail', did=d.DID) }}">{{ d.DID }} · {{ d.DEVNAME }}</a></td>
+          <td class="barcell"><div class="bar" style="width: {{ (d.NUM_EVENTS / mx * 100)|round }}%"></div></td>
+          <td class="num">{{ d.NUM_EVENTS }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </section>
+
+  <section class="card" id="r5">
+    <h2>5. Number of automation rules per customer</h2>
+    <table>
+      <thead><tr><th>Customer</th><th class="num">Rules</th></tr></thead>
+      <tbody>{% for c in r5 %}
+        <tr><td><a href="{{ url_for('rules', cid=c.CID) }}">{{ c.CID }} · {{ c.NAME }}</a></td><td class="num">{{ c.NUM_RULES }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

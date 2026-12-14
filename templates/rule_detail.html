@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Rule {{ r.RID }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="{{ url_for('rules') }}">Rules</a> / {{ r.RID }}</div>{% endblock %}
+{% block heading %}{{ r.RNAME }}{% endblock %}
+{% block actions %}
+  <form method="post" action="{{ url_for('rule_delete', rid=r.RID) }}"
+        data-confirm="Delete rule {{ r.RID }}? Actions/triggers used only by this rule are deleted too; shared ones are kept.">
+    <button class="btn danger">Delete rule</button></form>
+{% endblock %}
+{% block content %}
+{% set back = url_for('rule_detail', rid=r.RID) %}
+<section class="card">
+  <div class="grid two" style="align-items:end">
+    <dl class="kv">
+      <dt>Rule ID</dt><dd class="mono">{{ r.RID }}</dd>
+      <dt>Hub</dt><dd>{{ r.HID }} · {{ r.LOCATION }}</dd>
+      <dt>Customer</dt><dd><a href="{{ url_for('customer_detail', cid=r.CID) }}">{{ r.CID }} · {{ r.NAME }}</a></dd>
+    </dl>
+    <form class="inline" method="post" action="{{ url_for('rule_rename', rid=r.RID) }}">
+      <div class="field" style="flex:1"><label>Rule name</label><input name="rname" value="{{ r.RNAME }}" required></div>
+      <button class="btn primary">Rename</button>
+    </form>
+  </div>
+</section>
+
+<div class="grid two">
+  <!-- TRIGGERS -->
+  <section class="card">
+    <h2>Triggers <small>IS_ACTIVATED_BY · {{ triggers|length }}</small></h2>
+    <table>
+      <thead><tr><th>TID</th><th>Condition</th><th>Device</th><th></th></tr></thead>
+      <tbody>
+      {% for t in triggers %}
+        <tr>
+          <td class="mono">{{ t.TID }}</td><td>{{ t.CONDITION }}</td>
+          <td>{% if t.DID %}<a href="{{ url_for('device_detail', did=t.DID) }}">{{ t.DEVNAME }}</a>{% else %}<span class="muted">none</span>{% endif %}</td>
+          <td class="actions">
+            <form method="post" action="{{ url_for('rule_detach', rid=r.RID) }}">
+              <input type="hidden" name="kind" value="trigger"><input type="hidden" name="tid" value="{{ t.TID }}">
+              <button class="btn small">Detach</button></form>
+            <form method="post" action="{{ url_for('part_delete', kind='trigger', pid=t.TID) }}"
+                  data-confirm="Permanently delete trigger {{ t.TID }} (from every rule that uses it)?">
+              <input type="hidden" name="back" value="{{ back }}">
+              <button class="btn small danger">Delete</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 style="margin-top:18px">Attach an existing trigger</h2>
+    {% if avail_triggers %}
+    <form class="inline" method="post" action="{{ url_for('rule_attach', rid=r.RID) }}">
+      <input type="hidden" name="kind" value="trigger">
+      <div class="field" style="flex:1"><select name="tid">
+        {% for t in avail_triggers %}<option value="{{ t.TID }}">{{ t.TID }} · {{ t.CONDITION }} ({{ t.DEVNAME or 'no device' }})</option>{% endfor %}
+      </select></div>
+      <button class="btn">Attach</button>
+    </form>
+    {% else %}<p class="hint">No other triggers in hub {{ r.HID }}.</p>{% endif %}
+
+    <h2 style="margin-top:18px">Create a new trigger</h2>
+    <form method="post" action="{{ url_for('rule_create_part', rid=r.RID) }}">
+      <input type="hidden" name="kind" value="trigger">
+      <div class="form-grid">
+        <div class="field"><label>TID</label><input name="tid" type="number" value="{{ next_tid }}" required></div>
+        <div class="field"><label>Condition</label><input name="condition" placeholder="Motion detected" required></div>
+        <div class="field"><label>Device (hub {{ r.HID }})</label><select name="did">
+          <option value="">No device</option>
+          {% for d in hub_devices %}<option value="{{ d.DID }}">{{ d.DID }} · {{ d.DEVNAME }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <button class="btn primary">Create &amp; attach trigger</button>
+    </form>
+  </section>
+
+  <!-- ACTIONS -->
+  <section class="card">
+    <h2>Actions <small>EXECUTES · {{ actions|length }}</small></h2>
+    <table>
+      <thead><tr><th>AID</th><th>Action</th><th>Device</th><th></th></tr></thead>
+      <tbody>
+      {% for a in actions %}
+        <tr>
+          <td class="mono">{{ a.AID }}</td><td>{{ a.ACTIONTYPE }}</td>
+          <td><a href="{{ url_for('device_detail', did=a.DID) }}">{{ a.DEVNAME }}</a></td>
+          <td class="actions">
+            <form method="post" action="{{ url_for('rule_detach', rid=r.RID) }}">
+              <input type="hidden" name="kind" value="action"><input type="hidden" name="aid" value="{{ a.AID }}">
+              <button class="btn small">Detach</button></form>
+            <form method="post" action="{{ url_for('part_delete', kind='action', pid=a.AID) }}"
+                  data-confirm="Permanently delete action {{ a.AID }} (from every rule that uses it)?">
+              <input type="hidden" name="back" value="{{ back }}">
+              <button class="btn small danger">Delete</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 style="margin-top:18px">Attach an existing action</h2>
+    {% if avail_actions %}
+    <form class="inline" method="post" action="{{ url_for('rule_attach', rid=r.RID) }}">
+      <input type="hidden" name="kind" value="action">
+      <div class="field" style="flex:1"><select name="aid">
+        {% for a in avail_actions %}<option value="{{ a.AID }}">{{ a.AID }} · {{ a.ACTIONTYPE }} ({{ a.DEVNAME }})</option>{% endfor %}
+      </select></div>
+      <button class="btn">Attach</button>
+    </form>
+    {% else %}<p class="hint">No other actions in hub {{ r.HID }}.</p>{% endif %}
+
+    <h2 style="margin-top:18px">Create a new action</h2>
+    {% if hub_devices %}
+    <form method="post" action="{{ url_for('rule_create_part', rid=r.RID) }}">
+      <input type="hidden" name="kind" value="action">
+      <div class="form-grid">
+        <div class="field"><label>AID</label><input name="aid" type="number" value="{{ next_aid }}" required></div>
+        <div class="field"><label>Action type</label><input name="actiontype" placeholder="Turn on light" required></div>
+        <div class="field"><label>Device (hub {{ r.HID }})</label><select name="did" required>
+          {% for d in hub_devices %}<option value="{{ d.DID }}">{{ d.DID }} · {{ d.DEVNAME }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <button class="btn primary">Create &amp; attach action</button>
+    </form>
+    {% else %}<p class="hint">Hub {{ r.HID }} has no devices to act on.</p>{% endif %}
+  </section>
+</div>
+<p class="hint">Detach removes only the link (and is refused if the rule would lose its last trigger/action, or the
+trigger/action would be left with no rule). Delete removes the trigger/action itself, and is refused if any rule
+would be left with none. Edit triggers/actions on the <a href="{{ url_for('automation') }}">Triggers &amp; actions</a> page.</p>
+{% endblock %}

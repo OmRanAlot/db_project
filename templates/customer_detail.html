@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ c.NAME }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="{{ url_for('customers') }}">Customers</a> / {{ c.CID }}</div>{% endblock %}
+{% block heading %}{{ c.NAME }}{% endblock %}
+{% block actions %}
+  <a class="btn" href="{{ url_for('customer_edit', cid=c.CID) }}">Edit</a>
+  <form method="post" action="{{ url_for('customer_delete', cid=c.CID) }}"
+        data-confirm="Delete {{ c.NAME }} and ALL their hubs, devices, rules, events and readings?">
+    <button class="btn danger">Delete customer</button></form>
+{% endblock %}
+{% block content %}
+{% set back = url_for('customer_detail', cid=c.CID) %}
+<div class="grid stats">
+  <div class="stat"><div class="n">{{ total.NUM_HUBS if total else 0 }}</div><div class="l">Hubs (subscriptions)</div></div>
+  <div class="stat"><div class="n">{{ (total.MONTHLY_COST if total else 0)|money }}</div><div class="l">Total monthly cost</div></div>
+  <div class="stat"><div class="n">{{ devices|length }}</div><div class="l">Devices · {{ devices|selectattr('STATUS', 'equalto', 'Online')|list|length }} online</div></div>
+  <div class="stat"><div class="n">{{ rules|length }}</div><div class="l">Automation rules</div></div>
+</div>
+
+<div class="grid two">
+  <section class="card">
+    <h2>Profile</h2>
+    <dl class="kv">
+      <dt>Customer ID</dt><dd class="mono">{{ c.CID }}</dd>
+      <dt>Email</dt><dd>{{ c.EMAIL }}</dd>
+      <dt>Address</dt><dd>{{ c.ADDRESS }}</dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Device status by hub</h2>
+    <table>
+      <thead><tr><th>Hub</th><th>Status</th><th class="num">Devices</th></tr></thead>
+      <tbody>{% for s in dev_status %}
+        <tr><td class="mono">{{ s.HID }}</td>
+          <td>{% if s.STATUS %}<span class="pill {{ s.STATUS }}">{{ s.STATUS }}</span>{% else %}<span class="muted">no devices</span>{% endif %}</td>
+          <td class="num">{{ s.NUM_DEVICES }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Hubs &amp; subscriptions
+    <a class="btn small" href="{{ url_for('subscriptions', cid=c.CID) }}#add">+ Add hub / subscription</a></h2>
+  <table>
+    <thead><tr><th>HID</th><th>Location</th><th>Installed</th><th>Plan</th><th class="num">Cost</th><th>Change plan</th><th></th></tr></thead>
+    <tbody>
+    {% for h in hubs %}
+      <tr>
+        <td class="mono">{{ h.HID }}</td><td>{{ h.LOCATION }}</td><td class="mono">{{ h.DATE }}</td>
+        <td><span class="tag accent">{{ h.PNAME }}</span></td><td class="num">{{ h.COST|money }}</td>
+        <td>
+          <form class="inline" method="post" action="{{ url_for('subscription_change') }}">
+            <input type="hidden" name="hid" value="{{ h.HID }}"><input type="hidden" name="back" value="{{ back }}">
+            <select name="pid">{% for p in plans %}<option value="{{ p.PID }}" {{ 'selected' if p.PID == h.PID }}>{{ p.PNAME }} ({{ p.COST|money }})</option>{% endfor %}</select>
+            <button class="btn small">Save</button>
+          </form>
+        </td>
+        <td class="actions">
+          <form method="post" action="{{ url_for('subscription_cancel', hid=h.HID) }}"
+                data-confirm="Cancel the subscription for hub {{ h.HID }}? (Only allowed for an empty hub when the customer has another hub.)">
+            <input type="hidden" name="back" value="{{ back }}"><button class="btn small danger">Cancel</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<div class="grid two">
+  <section class="card">
+    <h2>Devices <small>{{ devices|length }}</small></h2>
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Hub</th><th>Status</th></tr></thead>
+      <tbody>{% for d in devices %}
+        <tr><td class="mono">{{ d.DID }}</td><td><a href="{{ url_for('device_detail', did=d.DID) }}">{{ d.DEVNAME }}</a></td>
+          <td class="mono">{{ d.HID }}</td><td><span class="pill {{ d.STATUS }}">{{ d.STATUS }}</span></td></tr>
+      {% else %}<tr><td colspan="4" class="empty">No devices.</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>Rules <small>{{ rules|length }}</small></h2>
+    <table>
+      <thead><tr><th>RID</th><th>Name</th><th>Hub</th></tr></thead>
+      <tbody>{% for r in rules %}
+        <tr><td class="mono">{{ r.RID }}</td><td><a href="{{ url_for('rule_detail', rid=r.RID) }}">{{ r.RNAME }}</a></td><td class="mono">{{ r.HID }}</td></tr>
+      {% else %}<tr><td colspan="3" class="empty">No rules.</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

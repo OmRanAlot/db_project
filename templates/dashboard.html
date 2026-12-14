@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block actions %}
+  <a class="btn" href="{{ url_for('device_new') }}">+ Device</a>
+  <a class="btn" href="{{ url_for('rule_new') }}">+ Rule</a>
+  <a class="btn primary" href="{{ url_for('customer_new') }}">+ Customer</a>
+{% endblock %}
+{% block content %}
+<div class="grid stats">
+  <a class="stat" href="{{ url_for('customers') }}"><div class="n">{{ counts.CUSTOMER }}</div><div class="l">Customers</div></a>
+  <a class="stat" href="{{ url_for('subscriptions') }}"><div class="n">{{ counts.HUB }}</div><div class="l">Hubs / subscriptions</div></a>
+  <a class="stat" href="{{ url_for('devices') }}"><div class="n">{{ counts.DEVICE }}</div><div class="l">Devices · {{ status.get('Online', 0) }} online, {{ status.get('Offline', 0) }} offline</div></a>
+  <a class="stat" href="{{ url_for('rules') }}"><div class="n">{{ counts.RULE }}</div><div class="l">Automation rules</div></a>
+  <a class="stat" href="{{ url_for('events') }}"><div class="n">{{ counts.EVENT }}</div><div class="l">Events · {{ counts.READING }} readings</div></a>
+  <a class="stat" href="{{ url_for('reports') }}"><div class="n">{{ revenue|money }}</div><div class="l">Monthly subscription revenue</div></a>
+</div>
+
+<div class="grid two">
+  <section class="card">
+    <h2>Devices by category</h2>
+    {% set mx = by_cat|map(attribute='N')|max if by_cat else 1 %}
+    <table>
+      <tbody>
+      {% for r in by_cat %}
+        <tr>
+          <td><a href="{{ url_for('devices', category=r.CATEGORY) }}">{{ r.CATEGORY }}</a></td>
+          <td class="barcell"><div class="bar" style="width: {{ (r.N / mx * 100)|round }}%"></div></td>
+          <td class="num">{{ r.N }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Latest events <a class="btn small" href="{{ url_for('events') }}">All events</a></h2>
+    <table>
+      <tbody>
+      {% for e in recent %}
+        <tr>
+          <td class="mono muted">{{ e.TIMESTAMP }}</td>
+          <td><a href="{{ url_for('device_detail', did=e.DID) }}">{{ e.DEVNAME }}</a></td>
+          <td>{{ e.DESCRIPTION }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="card">
+  <h2>How to use this app</h2>
+  <p class="muted" style="margin:0">
+    Use the menu on the left. Each section maps to a menu in the Deliverable 3 spec.
+    Every page shows the exact SQL it ran in the dark panel at the bottom, and after you
+    add, update or delete something, the statements from that action appear there too.
+    Use <em>Reset sample data</em> to restore the original tuples before a demo.
+  </p>
+</section>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Add rule{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="{{ url_for('rules') }}">Rules</a> / new</div>{% endblock %}
+{% block heading %}Add an automation rule{% endblock %}
+{% block content %}
+{% macro val(key, fallback='') -%}{{ form.get(key) if form.get(key) is not none else fallback }}{%- endmacro %}
+{% set tmode = form.get('tmode', 'new') %}{% set amode = form.get('amode', 'new') %}
+<section class="card" style="max-width: 860px">
+  <p class="hint" style="margin:0 0 14px">Every rule needs at least one trigger and one action, so they're created
+    together in one transaction. Only triggers/actions whose device is in the chosen hub are offered.</p>
+  <form method="post">
+    <div class="form-grid">
+      <div class="field"><label>Rule ID (RID)</label><input name="rid" type="number" value="{{ val('rid', next_rid) }}" required></div>
+      <div class="field"><label>Rule name</label><input name="rname" value="{{ val('rname') }}" placeholder="Night motion lighting" required></div>
+      <div class="field"><label>Hub</label>
+        <select name="hid" id="hid">
+          {% for h in hubs %}<option value="{{ h.HID }}" {{ 'selected' if val('hid')|string == h.HID|string }}>{{ h.HID }} · {{ h.LOCATION }} ({{ h.NAME }})</option>{% endfor %}
+        </select></div>
+    </div>
+
+    <fieldset>
+      <legend>Trigger</legend>
+      <div class="radio-row">
+        <label><input type="radio" name="tmode" value="new" {{ 'checked' if tmode == 'new' }}> Create new trigger</label>
+        <label><input type="radio" name="tmode" value="existing" {{ 'checked' if tmode == 'existing' }}> Reuse existing trigger</label>
+      </div>
+      <div class="form-grid mode" data-group="tmode" data-mode="new">
+        <div class="field"><label>TID</label><input name="tid_new" type="number" value="{{ val('tid_new', next_tid) }}"></div>
+        <div class="field"><label>Condition</label><input name="condition" value="{{ val('condition') }}" placeholder="Motion detected"></div>
+        <div class="field"><label>Device</label><select name="tdid" class="byhub">
+          <option value="" data-hub="*">No device</option>
+          {% for d in all_devices %}<option value="{{ d.DID }}" data-hub="{{ d.HID }}">{{ d.DID }} · {{ d.DEVNAME }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="form-grid mode" data-group="tmode" data-mode="existing">
+        <div class="field"><label>Existing trigger</label><select name="tid_existing" class="byhub">
+          {% for t in all_triggers %}<option value="{{ t.TID }}" data-hub="{{ t.HID if t.HID else '*' }}">{{ t.TID }} · {{ t.CONDITION }} ({{ t.DEVNAME or 'no device' }})</option>{% endfor %}
+        </select></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Action</legend>
+      <div class="radio-row">
+        <label><input type="radio" name="amode" value="new" {{ 'checked' if amode == 'new' }}> Create new action</label>
+        <label><input type="radio" name="amode" value="existing" {{ 'checked' if amode == 'existing' }}> Reuse existing action</label>
+      </div>
+      <div class="form-grid mode" data-group="amode" data-mode="new">
+        <div class="field"><label>AID</label><input name="aid_new" type="number" value="{{ val('aid_new', next_aid) }}"></div>
+        <div class="field"><label>Action type</label><input name="actiontype" value="{{ val('actiontype') }}" placeholder="Turn on light"></div>
+        <div class="field"><label>Device</label><select name="adid" class="byhub">
+          {% for d in all_devices %}<option value="{{ d.DID }}" data-hub="{{ d.HID }}">{{ d.DID }} · {{ d.DEVNAME }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="form-grid mode" data-group="amode" data-mode="existing">
+        <div class="field"><label>Existing action</label><select name="aid_existing" class="byhub">
+          {% for a in all_actions %}<option value="{{ a.AID }}" data-hub="{{ a.HID }}">{{ a.AID }} · {{ a.ACTIONTYPE }} ({{ a.DEVNAME }})</option>{% endfor %}
+        </select></div>
+      </div>
+    </fieldset>
+
+    <button class="btn primary">Create rule</button>
+    <a class="btn" href="{{ url_for('rules') }}">Cancel</a>
+  </form>
+</section>
+<script>
+const hubSel = document.getElementById('hid');
+function filterByHub() {
+  const h = hubSel.value;
+  document.querySelectorAll('select.byhub').forEach(sel => {
+    let firstVisible = null;
+    [...sel.options].forEach(o => {
+      const ok = o.dataset.hub === '*' || o.dataset.hub === h;
+      o.hidden = !ok; o.disabled = !ok;
+      if (ok && firstVisible === null) firstVisible = o;
+    });
+    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = firstVisible ? firstVisible.value : '';
+  });
+}
+function syncModes() {
+  document.querySelectorAll('.mode').forEach(el => {
+    const picked = document.querySelector(`input[name=${el.dataset.group}]:checked`).value;
+    const on = picked === el.dataset.mode;
+    el.classList.toggle('hidden', !on);
+    el.querySelectorAll('input, select').forEach(i => {
+      i.disabled = !on;
+      if (i.tagName === 'INPUT') i.required = on;
+    });
+  });
+  filterByHub();
+}
+hubSel.addEventListener('change', filterByHub);
+document.querySelectorAll('input[name=tmode], input[name=amode]').forEach(r => r.addEventListener('change', syncModes));
+syncModes();
+</script>
+{% endblock %}

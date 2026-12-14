@@ -1,0 +1,10 @@
+smarthomehub.db
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.DS_Store
+push_to_github.bat
+push_log.txt
+_tmp_test_app.py

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block crumbs %}<div class="crumbs">Customer &amp; Subscription Management</div>{% endblock %}
+{% block heading %}Customers{% endblock %}
+{% block actions %}<a class="btn primary" href="{{ url_for('customer_new') }}">+ Add customer</a>{% endblock %}
+{% block content %}
+<section class="card">
+  <form class="inline" method="get">
+    <div class="field" style="flex:1; max-width:360px"><label>Search</label>
+      <input name="q" value="{{ q }}" placeholder="Name, email or ID"></div>
+    <button class="btn primary">Search</button>
+    <a class="btn" href="{{ url_for('customers') }}">Clear</a>
+  </form>
+</section>
+<section class="card">
+  <h2>{{ rows|length }} customer{{ 's' if rows|length != 1 }}</h2>
+  <table>
+    <thead><tr><th>CID</th><th>Name</th><th>Email</th><th>Address</th><th class="num">Hubs</th><th class="num">Devices</th><th class="num">Monthly cost</th><th></th></tr></thead>
+    <tbody>
+    {% for c in rows %}
+      <tr>
+        <td class="mono">{{ c.CID }}</td>
+        <td><a href="{{ url_for('customer_detail', cid=c.CID) }}">{{ c.NAME }}</a></td>
+        <td>{{ c.EMAIL }}</td>
+        <td class="muted">{{ c.ADDRESS }}</td>
+        <td class="num">{{ c.NUM_HUBS }}</td>
+        <td class="num">{{ c.NUM_DEVICES }}</td>
+        <td class="num">{{ c.MONTHLY_COST|money }}</td>
+        <td class="actions">
+          <a class="btn small" href="{{ url_for('customer_edit', cid=c.CID) }}">Edit</a>
+          <form method="post" action="{{ url_for('customer_delete', cid=c.CID) }}"
+                data-confirm="Delete customer {{ c.CID }} and ALL their hubs, devices, rules, events and readings?">
+            <button class="btn small danger">Delete</button></form>
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="8" class="empty">No customers match.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

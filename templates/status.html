@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Device status{% endblock %}
+{% block crumbs %}<div class="crumbs">Device &amp; Event Management</div>{% endblock %}
+{% block heading %}Device status{% endblock %}
+{% block actions %}
+  {% if offline_only %}<a class="btn" href="{{ url_for('device_status') }}">Show all devices</a>
+  {% else %}<a class="btn" href="{{ url_for('device_status', offline=1) }}">Show offline only</a>{% endif %}
+{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Online / offline by category</h2>
+  <table>
+    <thead><tr><th>Category</th><th class="num">Online</th><th class="num">Offline</th></tr></thead>
+    <tbody>{% for s in summary %}
+      <tr><td>{{ s.CATEGORY }}</td><td class="num">{{ s.ONLINE }}</td><td class="num">{{ s.OFFLINE }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+<section class="card">
+  <h2>{{ 'Offline devices' if offline_only else 'All devices' }} <small>{{ rows|length }}</small></h2>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Category</th><th>Hub</th><th>Location</th><th></th></tr></thead>
+    <tbody>
+    {% for d in rows %}
+      <tr>
+        <td class="mono">{{ d.DID }}</td>
+        <td><a href="{{ url_for('device_detail', did=d.DID) }}">{{ d.DEVNAME }}</a></td>
+        <td><span class="pill {{ d.STATUS }}">{{ d.STATUS }}</span></td>
+        <td>{{ d.CATEGORY }}</td>
+        <td class="mono">{{ d.HID }}</td>
+        <td>{{ d.LOCATION }}</td>
+        <td class="actions">
+          <form method="post" action="{{ url_for('device_toggle', did=d.DID) }}">
+            <input type="hidden" name="back" value="{{ request.full_path }}">
+            <button class="btn small">Set {{ 'Offline' if d.STATUS == 'Online' else 'Online' }}</button></form>
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="empty">No devices.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

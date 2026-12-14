@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Subscriptions{% endblock %}
+{% block crumbs %}<div class="crumbs">Customer &amp; Subscription Management</div>{% endblock %}
+{% block heading %}Subscriptions{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Service plans</h2>
+  <table>
+    <thead><tr><th>PID</th><th>Plan</th><th class="num">Monthly cost</th><th class="num">Hubs subscribed</th></tr></thead>
+    <tbody>{% for p in plans %}
+      <tr><td class="mono">{{ p.PID }}</td><td><span class="tag accent">{{ p.PNAME }}</span></td>
+        <td class="num">{{ p.COST|money }}</td><td class="num">{{ p.NUM_HUBS }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Current subscriptions <small>one per hub · {{ subs|length }}</small></h2>
+  <table>
+    <thead><tr><th>Customer</th><th>HID</th><th>Location</th><th>Since</th><th class="num">Devices</th><th class="num">Rules</th><th>Plan</th><th></th></tr></thead>
+    <tbody>
+    {% for s in subs %}
+      <tr>
+        <td><a href="{{ url_for('customer_detail', cid=s.CID) }}">{{ s.CID }} · {{ s.NAME }}</a></td>
+        <td class="mono">{{ s.HID }}</td><td>{{ s.LOCATION }}</td><td class="mono">{{ s.DATE }}</td>
+        <td class="num">{{ s.NUM_DEVICES }}</td><td class="num">{{ s.NUM_RULES }}</td>
+        <td>
+          <form class="inline" method="post" action="{{ url_for('subscription_change') }}">
+            <input type="hidden" name="hid" value="{{ s.HID }}">
+            <select name="pid">{% for p in plans %}<option value="{{ p.PID }}" {{ 'selected' if p.PID == s.PID }}>{{ p.PNAME }} ({{ p.COST|money }})</option>{% endfor %}</select>
+            <button class="btn small">Change</button>
+          </form>
+        </td>
+        <td class="actions">
+          <form method="post" action="{{ url_for('subscription_cancel', hid=s.HID) }}"
+                data-confirm="Cancel hub {{ s.HID }}'s subscription? Only empty hubs can be cancelled, and the customer must keep at least one hub.">
+            <button class="btn small danger">Cancel</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" id="add" style="max-width: 900px">
+  <h2>Add a subscription (new hub)</h2>
+  <form method="post" action="{{ url_for('subscription_add') }}">
+    <div class="form-grid">
+      <div class="field"><label>Customer</label>
+        <select name="cid">{% for c in customers %}<option value="{{ c.CID }}" {{ 'selected' if preset_cid == c.CID|string }}>{{ c.CID }} · {{ c.NAME }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Hub ID (HID)</label><input name="hid" type="number" value="{{ next_hid }}" required></div>
+      <div class="field"><label>Location</label><input name="location" placeholder="Vacation home" required></div>
+      <div class="field"><label>Install date</label><input name="date" type="date" value="{{ today }}" required></div>
+      <div class="field"><label>Plan</label>
+        <select name="pid">{% for p in plans %}<option value="{{ p.PID }}">{{ p.PNAME }} ({{ p.COST|money }}/mo)</option>{% endfor %}</select></div>
+    </div>
+    <button class="btn primary">Add subscription</button>
+  </form>
+</section>
+{% endblock %}

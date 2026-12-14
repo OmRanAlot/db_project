@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Triggers &amp; actions{% endblock %}
+{% block crumbs %}<div class="crumbs">Rule &amp; Automation Management</div>{% endblock %}
+{% block heading %}Triggers &amp; actions{% endblock %}
+{% block content %}
+<p class="hint" style="margin-top:-8px">Edit a row inline and press Save. A device can only be changed to one in the same hub
+as the rules that use it. New triggers/actions are created from a rule's page so they always belong to at least one rule.</p>
+
+{% macro device_select(cur, allow_none=false) -%}
+<select name="did">
+  {% if allow_none %}<option value="">No device</option>{% endif %}
+  {% for d in devices %}<option value="{{ d.DID }}" {{ 'selected' if cur == d.DID }}>{{ d.DID }} · {{ d.DEVNAME }} (hub {{ d.HID }})</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+<section class="card">
+  <h2>Triggers <small>{{ triggers|length }}</small></h2>
+  <table>
+    <thead><tr><th>TID</th><th>Condition</th><th>Device</th><th>Rules</th><th></th></tr></thead>
+    <tbody>
+    {% for t in triggers %}
+      <tr>
+        <td class="mono">{{ t.TID }}</td>
+        <td><input form="t{{ t.TID }}" name="condition" value="{{ t.CONDITION }}" style="width:100%"></td>
+        <td><form id="t{{ t.TID }}" method="post" action="{{ url_for('part_edit', kind='trigger', pid=t.TID) }}">{{ device_select(t.DID, true) }}</form></td>
+        <td>{% for rid in (t.RULES or '').split(', ') if rid %}<a class="tag" href="{{ url_for('rule_detail', rid=rid) }}">{{ rid }}</a> {% else %}<span class="muted">none</span>{% endfor %}</td>
+        <td class="actions">
+          <button form="t{{ t.TID }}" class="btn small primary">Save</button>
+          <form method="post" action="{{ url_for('part_delete', kind='trigger', pid=t.TID) }}"
+                data-confirm="Permanently delete trigger {{ t.TID }}?"><button class="btn small danger">Delete</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Actions <small>{{ actions|length }}</small></h2>
+  <table>
+    <thead><tr><th>AID</th><th>Action type</th><th>Device</th><th>Rules</th><th></th></tr></thead>
+    <tbody>
+    {% for a in actions %}
+      <tr>
+        <td class="mono">{{ a.AID }}</td>
+        <td><input form="a{{ a.AID }}" name="actiontype" value="{{ a.ACTIONTYPE }}" style="width:100%"></td>
+        <td><form id="a{{ a.AID }}" method="post" action="{{ url_for('part_edit', kind='action', pid=a.AID) }}">{{ device_select(a.DID) }}</form></td>
+        <td>{% for rid in (a.RULES or '').split(', ') if rid %}<a class="tag" href="{{ url_for('rule_detail', rid=rid) }}">{{ rid }}</a> {% else %}<span class="muted">none</span>{% endfor %}</td>
+        <td class="actions">
+          <button form="a{{ a.AID }}" class="btn small primary">Save</button>
+          <form method="post" action="{{ url_for('part_delete', kind='action', pid=a.AID) }}"
+                data-confirm="Permanently delete action {{ a.AID }}?"><button class="btn small danger">Delete</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

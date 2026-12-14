@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}SQL console{% endblock %}
+{% block crumbs %}<div class="crumbs">Tools</div>{% endblock %}
+{% block heading %}SQL console{% endblock %}
+{% block content %}
+<section class="card">
+  <form method="post">
+    <textarea class="sql" name="sql" id="sql" placeholder="SELECT * FROM DEVICE;">{{ sql }}</textarea>
+    <div class="chips">
+      {% for t in tables %}<button type="button" class="btn small" data-t="{{ t }}">{{ t }}</button>{% endfor %}
+    </div>
+    <button class="btn primary">Run (one statement)</button>
+    <span class="hint">Changes are committed immediately. Use "Reset sample data" in the menu to undo everything.</span>
+  </form>
+</section>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+{% if affected is not none %}<div class="flash success">Statement executed. {{ affected }} row(s) affected.</div>{% endif %}
+{% if result %}
+<section class="card">
+  <h2>{{ result[1]|length }} row{{ 's' if result[1]|length != 1 }}</h2>
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr>{% for c in result[0] %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in result[1] %}<tr>{% for v in row %}<td>{{ 'NULL' if v is none else v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+<script>
+document.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => {
+  const t = b.dataset.t === 'TRIGGER' ? '"TRIGGER"' : b.dataset.t;
+  document.getElementById('sql').value = 'SELECT * FROM ' + t;
+}));
+</script>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ d.DEVNAME }}{% endblock %}
+{% block crumbs %}<div class="crumbs"><a href="{{ url_for('devices') }}">Devices</a> / {{ d.DID }}</div>{% endblock %}
+{% block heading %}{{ d.DEVNAME }} <span class="pill {{ d.STATUS }}">{{ d.STATUS }}</span>{% endblock %}
+{% block actions %}
+  <form method="post" action="{{ url_for('device_toggle', did=d.DID) }}">
+    <input type="hidden" name="back" value="{{ url_for('device_detail', did=d.DID) }}">
+    <button class="btn">Set {{ 'Offline' if d.STATUS == 'Online' else 'Online' }}</button></form>
+  <a class="btn" href="{{ url_for('device_edit', did=d.DID) }}">Edit</a>
+  <form method="post" action="{{ url_for('device_delete', did=d.DID) }}"
+        data-confirm="Delete device {{ d.DID }}? Its readings, events and subclass row are removed by cascade.">
+    <button class="btn danger">Delete</button></form>
+{% endblock %}
+{% block content %}
+<div class="grid two">
+  <section class="card">
+    <h2>Details</h2>
+    <dl class="kv">
+      <dt>Device ID</dt><dd class="mono">{{ d.DID }}</dd>
+      <dt>Type</dt><dd>{{ SUBTYPE_LABEL[d.DTYPE] }}{% if d.DTYPE %} <span class="muted">(subclass of DEVICE)</span>{% endif %}</dd>
+      <dt>Category</dt><dd>{{ d.CATEGORY }}</dd>
+      <dt>Hub</dt><dd>{{ d.HID }} · {{ d.LOCATION }}</dd>
+      <dt>Owner</dt><dd><a href="{{ url_for('customer_detail', cid=d.CID) }}">Customer {{ d.CID }}</a></dd>
+      {% if d.DTYPE == 'camera' %}
+        <dt>Resolution</dt><dd>{{ d.RESOLUTION }}</dd>
+        <dt>Field of view</dt><dd>{{ d.VIEWFIELD }}°</dd>
+      {% elif d.DTYPE == 'lock' %}
+        <dt>Lock type</dt><dd>{{ d.LOCKTYPE }}</dd>
+        <dt>Battery</dt><dd>{{ d.BATTERYLEVEL }}%</dd>
+      {% elif d.DTYPE == 'thermostat' %}
+        <dt>Min temp</dt><dd>{{ d.MINTEMP }} °C</dd>
+        <dt>Max temp</dt><dd>{{ d.MAXTEMP }} °C</dd>
+      {% endif %}
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>Used in automation</h2>
+    <table>
+      <thead><tr><th>Kind</th><th>ID</th><th>What</th><th>Rule</th></tr></thead>
+      <tbody>
+      {% for t in triggers %}
+        <tr><td><span class="tag">Trigger</span></td><td class="mono">{{ t.TID }}</td><td>{{ t.CONDITION }}</td>
+          <td>{% if t.RID %}<a href="{{ url_for('rule_detail', rid=t.RID) }}">{{ t.RID }} · {{ t.RNAME }}</a>{% else %}<span class="muted">none</span>{% endif %}</td></tr>
+      {% endfor %}
+      {% for a in actions %}
+        <tr><td><span class="tag accent">Action</span></td><td class="mono">{{ a.AID }}</td><td>{{ a.ACTIONTYPE }}</td>
+          <td>{% if a.RID %}<a href="{{ url_for('rule_detail', rid=a.RID) }}">{{ a.RID }} · {{ a.RNAME }}</a>{% else %}<span class="muted">none</span>{% endif %}</td></tr>
+      {% endfor %}
+      {% if not triggers and not actions %}<tr><td colspan="4" class="empty">Not used by any rule.</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<div class="grid two">
+  <section class="card">
+    <h2>Events <small>{{ events|length }}</small></h2>
+    <form class="inline" method="post" action="{{ url_for('device_add_event', did=d.DID) }}" style="margin-bottom:12px">
+      <div class="field"><label>Timestamp</label><input type="datetime-local" name="timestamp" value="{{ now }}" required></div>
+      <div class="field" style="flex:1"><label>Description</label><input name="description" placeholder="e.g. Motion detected" required></div>
+      <button class="btn primary">Log event</button>
+    </form>
+    <table>
+      <thead><tr><th>EID</th><th>Timestamp</th><th>Description</th></tr></thead>
+      <tbody>
+      {% for e in events %}
+        <tr><td class="mono">{{ e.EID }}</td><td class="mono">{{ e.TIMESTAMP }}</td><td>{{ e.DESCRIPTION }}</td></tr>
+      {% else %}<tr><td colspan="3" class="empty">No events.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Readings <small>{{ readings|length }}</small></h2>
+    <table>
+      <thead><tr><th>ReadID</th><th>Type</th><th class="num">Value</th></tr></thead>
+      <tbody>
+      {% for r in readings %}
+        <tr><td class="mono">{{ r.READID }}</td><td>{{ r.READSTATUS }}</td><td class="num">{{ r.VALUE }}</td></tr>
+      {% else %}<tr><td colspan="3" class="empty">No readings.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
