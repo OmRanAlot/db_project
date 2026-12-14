@@ -6,7 +6,7 @@ import os
 import sqlite3
 from datetime import date
 
-from flask import (Flask, flash, g, redirect, render_template, request,
+from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    url_for)
 
 import db
@@ -1059,6 +1059,55 @@ def load_d3_queries():
     return queries
 
 
+SEED_SECTION = "Sample data (seed.sql)"
+
+
+def _count_value_rows(sql: str) -> int:
+    """Count the row tuples after VALUES, ignoring parentheses inside strings."""
+    body = sql[sql.upper().index("VALUES") + len("VALUES"):]
+    depth, rows, in_str = 0, 0, False
+    for ch in body:
+        if ch == "'":
+            in_str = not in_str
+        elif in_str:
+            continue
+        elif ch == "(":
+            rows += depth == 0
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+    return rows
+
+
+def load_seed_queries() -> list[dict]:
+    """Split seed.sql into one INSERT per entry, in file order."""
+    path = os.path.join(db.BASE_DIR, "seed.sql")
+    statements, lines = [], []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = line.strip()
+            if not s or (s.startswith("--") and not lines):
+                continue
+            lines.append(line.rstrip())
+            if s.endswith(";"):
+                statements.append("\n".join(lines).rstrip(";").strip())
+                lines = []
+    seeds = []
+    for sql in statements:
+        table = sql.split()[2].strip('"')
+        rows = _count_value_rows(sql)
+        seeds.append({"section": SEED_SECTION, "seed": True,
+                      "title": f"Load {table} ({rows} rows)",
+                      "sql": sql, "expect": f"affected {rows}"})
+    return seeds
+
+
+def load_all_queries() -> list[dict]:
+    """Seed inserts first, then the Deliverable 3 statements, with page-wide ids."""
+    qs = load_seed_queries() + load_d3_queries()
+    return [{**q, "id": i, "seed": q.get("seed", False)} for i, q in enumerate(qs)]
+
+
 def run_statement(conn, sql, expect):
     """Execute one statement; return a result dict with a pass/fail verdict."""
     res = {"cols": [], "rows": [], "affected": None, "error": None, "ok": True,
@@ -1102,14 +1151,16 @@ def _group(queries):
 
 @app.route("/queries")
 def d3_queries():
-    qs = load_d3_queries()
+    qs = load_all_queries()
     return render_template("queries.html", sections=_group(qs), results={},
                            summary=None, total=len(qs))
 
 
 @app.route("/queries/run/<int:qid>", methods=["POST"])
 def d3_query_run(qid):
-    qs = load_d3_queries()
+    qs = load_all_queries()
+    if not 0 <= qid < len(qs) or qs[qid]["seed"]:
+        abort(404)
     q = qs[qid]
     g.sql_log.append(q["sql"])
     result = run_statement(db.get_db(), q["sql"], q["expect"])
@@ -1119,13 +1170,12 @@ def d3_query_run(qid):
 
 @app.route("/queries/run-all", methods=["POST"])
 def d3_query_run_all():
-    """Run the whole script in order on a fresh in-memory copy of the sample DB."""
-    qs = load_d3_queries()
+    """Load seed.sql then run the D3 script, in order, on a fresh in-memory DB."""
+    qs = load_all_queries()
     conn = sqlite3.connect(":memory:")
     conn.execute("PRAGMA foreign_keys = ON")
-    for f in ("schema.sql", "seed.sql"):
-        with open(os.path.join(db.BASE_DIR, f)) as fh:
-            conn.executescript(fh.read())
+    with open(os.path.join(db.BASE_DIR, "schema.sql")) as fh:
+        conn.executescript(fh.read())
     results = {q["id"]: run_statement(conn, q["sql"], q["expect"]) for q in qs}
     conn.close()
     passed = sum(1 for r in results.values() if r["ok"])
@@ -1179,4 +1229,7 @@ def money(v):
 db.init_db()
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Werkzeug's debugger, plus the sql() helper in its /console once unlocked.
+    import console_tools
+    app.wsgi_app = console_tools.wrap(app.wsgi_app)
+    app.run(debug=True, use_debugger=False)

@@ -33,6 +33,13 @@
   <h2>{{ name }}
     {% if summary %}
       <small>{{ qs|selectattr('id', 'in', results)|list|length }} run</small>{% endif %}</h2>
+  {% if qs[0].seed %}
+    <p class="hint" style="margin:-4px 0 10px">
+      The sample rows from Deliverable 3, loaded in this order so foreign keys resolve. They already exist in the
+      live database, so there is no single <strong>Run</strong> here: use "Reset sample data" to reload them.
+      <strong>Run the whole script</strong> loads them first on the scratch copy.
+    </p>
+  {% endif %}
   {% for q in qs %}
     {% set r = results.get(q.id) %}
     <div class="query {{ 'ran' if r }} {{ 'bad' if r and not r.ok }}" id="q{{ q.id }}">
@@ -42,8 +49,10 @@
           {% if r %}<span class="badge {{ 'ok' if r.ok else 'fail' }}">{{ '✓' if r.ok else '✗' }} {{ r.verdict }}</span>
           {% elif q.expect == 'empty' %}<span class="muted">expects no rows</span>
           {% elif q.expect %}<span class="muted">expects {{ q.expect.replace('affected', '') }} row(s) affected</span>{% endif %}
+          {% if not q.seed %}
           <form method="post" action="{{ url_for('d3_query_run', qid=q.id) }}#q{{ q.id }}">
             <button class="btn small">Run</button></form>
+          {% endif %}
         </span>
       </div>
       <pre class="sqlblock">{{ q.sql }};</pre>
