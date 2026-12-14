@@ -2,6 +2,7 @@
 
 Run:  python app.py      then open http://127.0.0.1:5000
 """
+import os
 import sqlite3
 from datetime import date
 
@@ -1030,6 +1031,109 @@ ORDER BY C.CID""")
     return render_template("reports.html", months=months, cats=cats, pivot=pivot,
                            r2=r2, r2_detail=r2_detail, r3=r3, r4=r4, r4_all=r4_all,
                            r5=r5)
+
+
+# --------------------------------------------------------------------------
+# Deliverable 3 queries: every statement from the D3 doc, runnable one at a
+# time against the live DB, or all in order against a fresh scratch copy.
+# --------------------------------------------------------------------------
+def load_d3_queries():
+    """Parse deliverable3_queries.sql into [{id, section, title, sql, expect}]."""
+    path = os.path.join(db.BASE_DIR, "deliverable3_queries.sql")
+    queries, section, cur = [], "", None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = line.strip()
+            if s.startswith("-- @section"):
+                section = s[len("-- @section"):].strip()
+            elif s.startswith("-- @query"):
+                cur = {"id": len(queries), "section": section,
+                       "title": s[len("-- @query"):].strip(), "lines": [], "expect": None}
+                queries.append(cur)
+            elif s.startswith("-- @expect") and cur is not None:
+                cur["expect"] = s[len("-- @expect"):].strip()
+            elif cur is not None and not (s.startswith("--") and not cur["lines"]):
+                cur["lines"].append(line.rstrip())
+    for q in queries:
+        q["sql"] = "\n".join(q.pop("lines")).strip().rstrip(";").strip()
+    return queries
+
+
+def run_statement(conn, sql, expect):
+    """Execute one statement; return a result dict with a pass/fail verdict."""
+    res = {"cols": [], "rows": [], "affected": None, "error": None, "ok": True,
+           "verdict": ""}
+    try:
+        cur = conn.execute(sql)
+        if cur.description:
+            res["cols"] = [d[0] for d in cur.description]
+            res["rows"] = [list(r) for r in cur.fetchall()]
+        else:
+            res["affected"] = cur.rowcount
+        conn.commit()
+    except sqlite3.Error as e:
+        conn.rollback()
+        res["error"], res["ok"] = str(e), False
+        res["verdict"] = "Error"
+        return res
+    if expect == "empty":
+        res["ok"] = not res["rows"]
+        res["verdict"] = "No rows, as expected" if res["ok"] else \
+            f"Expected no rows, got {len(res['rows'])}"
+    elif expect and expect.startswith("affected"):
+        n = int(expect.split()[1])
+        res["ok"] = res["affected"] == n
+        res["verdict"] = (f"{res['affected']} row(s) affected, as expected" if res["ok"]
+                          else f"Expected {n} row(s) affected, got {res['affected']}")
+    else:
+        res["verdict"] = (f"{len(res['rows'])} row(s) returned" if res["cols"]
+                          else f"{res['affected']} row(s) affected")
+    return res
+
+
+def _group(queries):
+    sections = []
+    for q in queries:
+        if not sections or sections[-1][0] != q["section"]:
+            sections.append((q["section"], []))
+        sections[-1][1].append(q)
+    return sections
+
+
+@app.route("/queries")
+def d3_queries():
+    qs = load_d3_queries()
+    return render_template("queries.html", sections=_group(qs), results={},
+                           summary=None, total=len(qs))
+
+
+@app.route("/queries/run/<int:qid>", methods=["POST"])
+def d3_query_run(qid):
+    qs = load_d3_queries()
+    q = qs[qid]
+    g.sql_log.append(q["sql"])
+    result = run_statement(db.get_db(), q["sql"], q["expect"])
+    return render_template("queries.html", sections=_group(qs), results={qid: result},
+                           summary=None, total=len(qs), mode="live", focus=qid)
+
+
+@app.route("/queries/run-all", methods=["POST"])
+def d3_query_run_all():
+    """Run the whole script in order on a fresh in-memory copy of the sample DB."""
+    qs = load_d3_queries()
+    conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
+    for f in ("schema.sql", "seed.sql"):
+        with open(os.path.join(db.BASE_DIR, f)) as fh:
+            conn.executescript(fh.read())
+    results = {q["id"]: run_statement(conn, q["sql"], q["expect"]) for q in qs}
+    conn.close()
+    passed = sum(1 for r in results.values() if r["ok"])
+    g.sql_log.append(f"-- ran all {len(qs)} Deliverable 3 statements on a fresh "
+                     "scratch copy of the sample database (live data untouched)")
+    return render_template("queries.html", sections=_group(qs), results=results,
+                           summary={"passed": passed, "total": len(qs)},
+                           total=len(qs), mode="scratch")
 
 
 # --------------------------------------------------------------------------

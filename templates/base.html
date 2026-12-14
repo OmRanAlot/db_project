@@ -33,6 +33,7 @@
     <a href="{{ url_for('reports') }}" class="{{ 'on' if ep == 'reports' }}">Reports</a>
 
     <div class="group">Tools</div>
+    <a href="{{ url_for('d3_queries') }}" class="{{ 'on' if ep.startswith('d3_query') }}">Deliverable 3 queries</a>
     <a href="{{ url_for('console') }}" class="{{ 'on' if ep == 'console' }}">SQL console</a>
     <form method="post" action="{{ url_for('reset') }}"
           onsubmit="return confirm('Reset the database to the original sample data?')">

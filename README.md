@@ -29,6 +29,7 @@ before the demo).
 | `db.py` | DB connection (foreign keys ON for cascades), SQL logging, transactions |
 | `schema.sql` | CREATE TABLE statements from Deliverable 3 |
 | `seed.sql` | INSERT statements (sample data) from Deliverable 3 |
+| `deliverable3_queries.sql` | All Deliverable 3 queries, used by the queries page |
 | `templates/`, `static/` | HTML pages and styling |
 
 ## Menu → requirement map
@@ -65,7 +66,14 @@ before the demo).
 events per category per month, average readings per device, top 10 devices by events,
 customer(s) with the highest monthly cost, rules per customer.
 
-**Tools**: an SQL console that runs one statement at a time, plus Reset sample data.
+**Tools**:
+- *Deliverable 3 queries*: every SQL statement from the D3 doc (`deliverable3_queries.sql`), grouped by
+  section. **Run the whole script** runs all of them in order on a fresh copy of the sample data and
+  marks each one pass/fail (verification queries must return no rows, and each insert, update and
+  delete must change the expected number of rows). Each statement also has its own **Run** button,
+  which runs it on the live database.
+- *SQL console*: run any single statement.
+- *Reset sample data*: rebuild the database from `schema.sql` + `seed.sql`.
 
 ## Constraints enforced
 - DB level: PKs, FKs with ON DELETE CASCADE, UNIQUE (email, plan name), CHECKs (status,

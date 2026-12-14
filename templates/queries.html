@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Deliverable 3 queries{% endblock %}
+{% block crumbs %}<div class="crumbs">Tools</div>{% endblock %}
+{% block heading %}Deliverable 3 SQL queries{% endblock %}
+{% block actions %}
+  <form method="post" action="{{ url_for('d3_query_run_all') }}">
+    <button class="btn primary">▶ Run the whole script ({{ total }} statements)</button>
+  </form>
+{% endblock %}
+{% block content %}
+{% set mode = mode|default('') %}
+{% if summary %}
+  <div class="flash {{ 'success' if summary.passed == summary.total else 'error' }}">
+    <strong>{{ summary.passed }} / {{ summary.total }} statements passed.</strong>
+    The full script ran in order on a fresh copy of the sample database, so your live data was not changed.
+    {% if summary.passed != summary.total %}Failed statements are marked in red below.{% endif %}
+  </div>
+{% else %}
+  <p class="hint" style="margin-top:-6px">
+    Every statement from the Deliverable 3 SQL doc, in order. <strong>Run whole script</strong> executes them all
+    on a fresh copy of the sample data and checks each result (e.g. verification queries must return no rows).
+    A single <strong>Run</strong> button executes that one statement on the <em>live</em> database. Use
+    "Reset sample data" afterwards if you change things.
+  </p>
+{% endif %}
+
+<div class="chips" style="margin-bottom:16px">
+  {% for name, qs in sections %}<a class="btn small" href="#sec{{ loop.index }}">{{ name }} · {{ qs|length }}</a>{% endfor %}
+</div>
+
+{% for name, qs in sections %}
+<section class="card" id="sec{{ loop.index }}">
+  <h2>{{ name }}
+    {% if summary %}
+      <small>{{ qs|selectattr('id', 'in', results)|list|length }} run</small>{% endif %}</h2>
+  {% for q in qs %}
+    {% set r = results.get(q.id) %}
+    <div class="query {{ 'ran' if r }} {{ 'bad' if r and not r.ok }}" id="q{{ q.id }}">
+      <div class="qhead">
+        <span class="qtitle">{{ q.title }}</span>
+        <span class="qmeta">
+          {% if r %}<span class="badge {{ 'ok' if r.ok else 'fail' }}">{{ '✓' if r.ok else '✗' }} {{ r.verdict }}</span>
+          {% elif q.expect == 'empty' %}<span class="muted">expects no rows</span>
+          {% elif q.expect %}<span class="muted">expects {{ q.expect.replace('affected', '') }} row(s) affected</span>{% endif %}
+          <form method="post" action="{{ url_for('d3_query_run', qid=q.id) }}#q{{ q.id }}">
+            <button class="btn small">Run</button></form>
+        </span>
+      </div>
+      <pre class="sqlblock">{{ q.sql }};</pre>
+      {% if r and not r.ok and mode == 'live' %}
+        <p class="hint">Statements build on the ones before them (e.g. updating device 217 needs step 4 to have
+        inserted it). Run them top to bottom, or use <strong>Run the whole script</strong>.</p>
+      {% endif %}
+      {% if r %}
+        {% if r.error %}<div class="flash error" style="margin:8px 0 0">{{ r.error }}</div>
+        {% elif r.cols %}
+          <details class="qres" {{ 'open' if mode == 'live' or not r.ok }}>
+            <summary>{{ r.rows|length }} row{{ 's' if r.rows|length != 1 }}{% if mode == 'scratch' %} (scratch copy){% else %} (live database){% endif %}</summary>
+            {% if r.rows %}
+            <div style="overflow-x:auto"><table>
+              <thead><tr>{% for c in r.cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+              <tbody>{% for row in r.rows[:50] %}<tr>{% for v in row %}<td>{{ 'NULL' if v is none else v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+            </table></div>
+            {% if r.rows|length > 50 %}<p class="hint">Showing the first 50 rows.</p>{% endif %}
+            {% else %}<p class="empty">No rows.</p>{% endif %}
+          </details>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endfor %}
+{% if focus is defined %}
+<script>document.getElementById('q{{ focus }}').scrollIntoView({block: 'center'});</script>
+{% endif %}
+{% endblock %}
